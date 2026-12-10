@@ -1,5 +1,7 @@
 # EVAL OPS · Office Sim
 
+**▶ Play: https://evalops-office.evalops-office.workers.dev** (share `?room=yourname` with friends, max 10 per room)
+
 A multiplayer pixel-art office where you do real LLM evaluation work: clean a golden set, run a baseline, label answers against an LLM judge, tune a RAG pipeline until every release gate is green, and ship or block PRs in CI.
 
 **The office**: Manager office, glass meeting room (whiteboard with a real 30-day eval plan, live dashboard TV), server room, AI team (named desks + shared laptop bench), HR, focus booths, multiplayer workspace (desks P1–P10), game room (arcade, console, foosball), lounge, kitchen + cafe, nap room, restroom, and the elevator lobby where everyone spawns. Camera follows you; minimap top-right.
