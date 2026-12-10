@@ -2,7 +2,7 @@
 // The server is the authority: it validates everything it receives and decides desks, room capacity and who the owner is.
 
 export const ROOM_CAP = 10;
-export const WORLD = { w: 3010, h: 1352 };                      // keep in sync with client/src/map/layout.ts
+export const WORLD = { w: 3008, h: 1440 };                      // keep in sync with client/src/map/layout.ts
 export const DIRS = ['down', 'left', 'right', 'up'] as const;
 export type Dir = (typeof DIRS)[number];
 
@@ -48,7 +48,7 @@ export const OWNER_DESK = -2;                                   // the AMISHA de
 
 // ── validation (server side trust boundary; also used by the client on what it receives)
 const isNum = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max) : '');
+export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max).trim() : '');
 export const cleanRoom = (v: string) => v.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'lobby';
 
 export function parseMotion(m: unknown): Motion | null {

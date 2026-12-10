@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVAL OPS · Office Sim</title>
+<meta name="description" content="A multiplayer pixel-art office where you do real LLM eval work: golden sets, eval runs, human labels vs LLM judge, pipeline tuning and CI gates.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Permanent+Marker&family=Patrick+Hand&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="logo">EVAL <span>OPS</span> · OFFICE SIM</div>
+    <div class="quest" id="questLine"></div>
+  </div>
+  <div id="screen">
+    <div id="stage"></div>
+    <div id="hud"></div>
+    <div id="chatlog"></div>
+    <div id="say"></div>
+    <div id="os">
+      <div class="icons" id="icons"></div>
+      <div class="tracker" id="tracker"></div>
+      <div class="bar"><button class="stand" id="stand">⏏ STAND UP</button><span id="tasks"></span><span class="clock" id="clock"></span></div>
+    </div>
+    <div id="fade"></div>
+  </div>
+  <div class="pad" id="pad">
+    <button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button><button data-k="KeyE">E</button><button data-k="Space">⤒</button>
+  </div>
+  <p class="help">Move <b>WASD / arrows</b> · Interact <b>E</b> (sit, eat, nap, play, talk) · Jump <b>Space</b> · Chat <b>Enter</b> · Character <b>C</b><br>
+    Sit at your desk or any laptop to open EvalOS. The minimap (top right) shows everyone on this floor.<br>
+    <a href="#" id="newroom">elevator: new private floor</a> · <a href="#" id="chname">change character / name</a> · <a href="#" id="ownlink">owner login</a> · made by <a href="https://github.com/ammyCodex">Amisha Sharma (ammyCodex)</a></p>
+</main>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

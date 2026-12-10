@@ -3,8 +3,9 @@ import {
   OWNER_DESK, ROOM_CAP, cleanRoom, cleanText, ownerChallenge, parseClientMsg, parseMotion, parseProfile,
   type Motion, type PlayerView, type Profile, type RoomSummary, type ServerMsg,
 } from '../shared/protocol';
+import { OWNER_PUBLIC_JWK } from '../shared/owner-key';
 
-interface Env { ROOMS: DurableObjectNamespace<OfficeRoom>; REGISTRY: DurableObjectNamespace<Registry>; OWNER_PUBLIC_KEY: string }
+interface Env { ROOMS: DurableObjectNamespace<OfficeRoom>; REGISTRY: DurableObjectNamespace<Registry> }
 
 // what the room remembers about each socket (survives hibernation)
 interface Seat { id: string; nonce: string; room: string; owner: boolean; ready: boolean; desk: number; profile: Profile | null; motion: Motion | null; lastChat: number }
@@ -23,9 +24,9 @@ export default {
 };
 
 let ownerKey: Promise<CryptoKey> | null = null;
-async function verifyOwner(env: Env, nonce: string, sig: string): Promise<boolean> {
+async function verifyOwner(nonce: string, sig: string): Promise<boolean> {
   try {
-    ownerKey ??= crypto.subtle.importKey('jwk', JSON.parse(env.OWNER_PUBLIC_KEY), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    ownerKey ??= crypto.subtle.importKey('jwk', OWNER_PUBLIC_JWK, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
     const bytes = Uint8Array.from(atob(sig), c => c.charCodeAt(0));
     return await crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, await ownerKey, bytes, new TextEncoder().encode(ownerChallenge(nonce)));
   } catch { return false; }
@@ -86,7 +87,7 @@ export class OfficeRoom extends DurableObject<Env> {
         return;
       }
       case 'owner': {
-        const ok = typeof m.sig === 'string' && m.sig.length < 200 && await verifyOwner(this.env, seat.nonce, m.sig);
+        const ok = typeof m.sig === 'string' && m.sig.length < 200 && await verifyOwner(seat.nonce, m.sig);
         if (ok) { seat.owner = true; seat.desk = OWNER_DESK; ws.serializeAttachment(seat); }
         this.send(ws, { t: 'owner', ok });
         if (ok && seat.ready && seat.profile) this.broadcast({ t: 'profile', id: seat.id, profile: seat.profile, owner: true, desk: seat.desk });
