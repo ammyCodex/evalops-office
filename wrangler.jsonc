@@ -1,0 +1,12 @@
+{
+  // one Worker serves the built client (dist/) and the multiplayer API
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "evalops-office",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-11-20",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application", "run_worker_first": ["/ws/*", "/api/*"] },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "OfficeRoom" }, { "name": "REGISTRY", "class_name": "Registry" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OfficeRoom", "Registry"] }],
+  // public half of the owner key; the private half stays on the owner's device
+  "vars": { "OWNER_PUBLIC_KEY": "{\"kty\": \"EC\", \"crv\": \"P-256\", \"x\": \"QQGe3VIgE4SdJgBNOF1ChfXO9HYdnW-1qbXaUXHPjpg\", \"y\": \"EpPW60fTnyTHbnpqfLUPHVkOPoZwL7RZh2RMDdASdpY\"}" }
+}

@@ -1,0 +1,273 @@
+{
+  "sheet": "office-characters.png",
+  "frameWidth": 64,
+  "frameHeight": 64,
+  "directions": [
+    "down",
+    "left",
+    "right",
+    "up"
+  ],
+  "anchor": {
+    "x": 32,
+    "y": 60
+  },
+  "characters": [
+    {
+      "id": "amisha",
+      "name": "Amisha",
+      "role": "AI Engineer",
+      "hair": "Long black wavy hair",
+      "outfit": "Blue hoodie and jeans",
+      "selectable": true,
+      "preview": "sprites/amisha/down.png",
+      "frames": {
+        "down": "sprites/amisha/down.png",
+        "left": "sprites/amisha/left.png",
+        "right": "sprites/amisha/right.png",
+        "up": "sprites/amisha/up.png"
+      },
+      "atlasRow": 0
+    },
+    {
+      "id": "shah",
+      "name": "Shah",
+      "role": "NPC",
+      "hair": "Brown swept hair",
+      "outfit": "Navy sweater and jeans",
+      "selectable": true,
+      "preview": "sprites/shah/down.png",
+      "frames": {
+        "down": "sprites/shah/down.png",
+        "left": "sprites/shah/left.png",
+        "right": "sprites/shah/right.png",
+        "up": "sprites/shah/up.png"
+      },
+      "atlasRow": 1
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek",
+      "role": "NPC",
+      "hair": "Black swept hair",
+      "outfit": "Teal sweater and jeans",
+      "selectable": true,
+      "preview": "sprites/deepseek/down.png",
+      "frames": {
+        "down": "sprites/deepseek/down.png",
+        "left": "sprites/deepseek/left.png",
+        "right": "sprites/deepseek/right.png",
+        "up": "sprites/deepseek/up.png"
+      },
+      "atlasRow": 2
+    },
+    {
+      "id": "sam",
+      "name": "Sam",
+      "role": "NPC",
+      "hair": "Blonde short hair",
+      "outfit": "White shirt and navy trousers",
+      "selectable": true,
+      "preview": "sprites/sam/down.png",
+      "frames": {
+        "down": "sprites/sam/down.png",
+        "left": "sprites/sam/left.png",
+        "right": "sprites/sam/right.png",
+        "up": "sprites/sam/up.png"
+      },
+      "atlasRow": 3
+    },
+    {
+      "id": "maya",
+      "name": "Maya",
+      "role": "HR",
+      "hair": "Copper bob",
+      "outfit": "Lavender blouse and black trousers",
+      "selectable": true,
+      "preview": "sprites/maya/down.png",
+      "frames": {
+        "down": "sprites/maya/down.png",
+        "left": "sprites/maya/left.png",
+        "right": "sprites/maya/right.png",
+        "up": "sprites/maya/up.png"
+      },
+      "atlasRow": 4
+    },
+    {
+      "id": "priya",
+      "name": "Priya",
+      "role": "Manager",
+      "hair": "Brown low bun",
+      "outfit": "Black business suit",
+      "selectable": true,
+      "preview": "sprites/priya/down.png",
+      "frames": {
+        "down": "sprites/priya/down.png",
+        "left": "sprites/priya/left.png",
+        "right": "sprites/priya/right.png",
+        "up": "sprites/priya/up.png"
+      },
+      "atlasRow": 5
+    },
+    {
+      "id": "avatar-01",
+      "name": "Ruby",
+      "role": "Player",
+      "hair": "Platinum blonde bob",
+      "outfit": "Red sweater and skirt",
+      "selectable": true,
+      "preview": "sprites/avatar-01/down.png",
+      "frames": {
+        "down": "sprites/avatar-01/down.png",
+        "left": "sprites/avatar-01/left.png",
+        "right": "sprites/avatar-01/right.png",
+        "up": "sprites/avatar-01/up.png"
+      },
+      "atlasRow": 6
+    },
+    {
+      "id": "avatar-02",
+      "name": "Kai",
+      "role": "Player",
+      "hair": "Short black curls",
+      "outfit": "Cream shirt and olive trousers",
+      "selectable": true,
+      "preview": "sprites/avatar-02/down.png",
+      "frames": {
+        "down": "sprites/avatar-02/down.png",
+        "left": "sprites/avatar-02/left.png",
+        "right": "sprites/avatar-02/right.png",
+        "up": "sprites/avatar-02/up.png"
+      },
+      "atlasRow": 7
+    },
+    {
+      "id": "avatar-03",
+      "name": "Blush",
+      "role": "Player",
+      "hair": "Pink bob",
+      "outfit": "Black tee and light jeans",
+      "selectable": true,
+      "preview": "sprites/avatar-03/down.png",
+      "frames": {
+        "down": "sprites/avatar-03/down.png",
+        "left": "sprites/avatar-03/left.png",
+        "right": "sprites/avatar-03/right.png",
+        "up": "sprites/avatar-03/up.png"
+      },
+      "atlasRow": 8
+    },
+    {
+      "id": "avatar-04",
+      "name": "Forest",
+      "role": "Player",
+      "hair": "Auburn hair and glasses",
+      "outfit": "Green sweater and khaki trousers",
+      "selectable": true,
+      "preview": "sprites/avatar-04/down.png",
+      "frames": {
+        "down": "sprites/avatar-04/down.png",
+        "left": "sprites/avatar-04/left.png",
+        "right": "sprites/avatar-04/right.png",
+        "up": "sprites/avatar-04/up.png"
+      },
+      "atlasRow": 9
+    },
+    {
+      "id": "avatar-05",
+      "name": "Sunny",
+      "role": "Player",
+      "hair": "Black curly afro",
+      "outfit": "Yellow cardigan and jeans",
+      "selectable": true,
+      "preview": "sprites/avatar-05/down.png",
+      "frames": {
+        "down": "sprites/avatar-05/down.png",
+        "left": "sprites/avatar-05/left.png",
+        "right": "sprites/avatar-05/right.png",
+        "up": "sprites/avatar-05/up.png"
+      },
+      "atlasRow": 10
+    },
+    {
+      "id": "avatar-06",
+      "name": "Silver",
+      "role": "Player",
+      "hair": "Silver swept hair",
+      "outfit": "Black turtleneck and trousers",
+      "selectable": true,
+      "preview": "sprites/avatar-06/down.png",
+      "frames": {
+        "down": "sprites/avatar-06/down.png",
+        "left": "sprites/avatar-06/left.png",
+        "right": "sprites/avatar-06/right.png",
+        "up": "sprites/avatar-06/up.png"
+      },
+      "atlasRow": 11
+    },
+    {
+      "id": "avatar-07",
+      "name": "Sage",
+      "role": "Player",
+      "hair": "Long brown hair and glasses",
+      "outfit": "White blouse and burgundy skirt",
+      "selectable": true,
+      "preview": "sprites/avatar-07/down.png",
+      "frames": {
+        "down": "sprites/avatar-07/down.png",
+        "left": "sprites/avatar-07/left.png",
+        "right": "sprites/avatar-07/right.png",
+        "up": "sprites/avatar-07/up.png"
+      },
+      "atlasRow": 12
+    },
+    {
+      "id": "avatar-08",
+      "name": "Violet",
+      "role": "Player",
+      "hair": "Dark hair and beard",
+      "outfit": "Purple hoodie and jeans",
+      "selectable": true,
+      "preview": "sprites/avatar-08/down.png",
+      "frames": {
+        "down": "sprites/avatar-08/down.png",
+        "left": "sprites/avatar-08/left.png",
+        "right": "sprites/avatar-08/right.png",
+        "up": "sprites/avatar-08/up.png"
+      },
+      "atlasRow": 13
+    },
+    {
+      "id": "avatar-09",
+      "name": "Teal",
+      "role": "Player",
+      "hair": "Teal pixie haircut",
+      "outfit": "Denim jacket and black trousers",
+      "selectable": true,
+      "preview": "sprites/avatar-09/down.png",
+      "frames": {
+        "down": "sprites/avatar-09/down.png",
+        "left": "sprites/avatar-09/left.png",
+        "right": "sprites/avatar-09/right.png",
+        "up": "sprites/avatar-09/up.png"
+      },
+      "atlasRow": 14
+    },
+    {
+      "id": "avatar-10",
+      "name": "Amber",
+      "role": "Player",
+      "hair": "Blond undercut",
+      "outfit": "Orange tee and blue jeans",
+      "selectable": true,
+      "preview": "sprites/avatar-10/down.png",
+      "frames": {
+        "down": "sprites/avatar-10/down.png",
+        "left": "sprites/avatar-10/left.png",
+        "right": "sprites/avatar-10/right.png",
+        "up": "sprites/avatar-10/up.png"
+      },
+      "atlasRow": 15
+    }
+  ]
+}
