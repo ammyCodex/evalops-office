@@ -10,13 +10,20 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json",
     "test": "vitest run",
     "build": "npm run typecheck && vite build",
-    "deploy": "npm run build && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "test:coverage": "vitest run --coverage",
+    "test:int": "vitest run --config vitest.int.config.ts",
+    "dev:server:test": "wrangler dev --port 8787 --ip 127.0.0.1 --var GRACE_MS:8000 --var HEARTBEAT_MS:4000",
+    "test:e2e": "node tests/e2e/browser.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261125.1",
+    "@vitest/coverage-v8": "5.1.2",
+    "fast-check": "4.11.0",
+    "playwright-core": "1.63.0",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vitest": "5.1.2",

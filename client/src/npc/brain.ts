@@ -1,6 +1,6 @@
 // NPC life: each colleague picks an activity (weighted, per personality), walks there on an A* path, does it, and picks the next.
 import type { Dir, Pose } from '../../../shared/protocol';
-import { SEATS, SPOTS, findPath, seatById, standPoint, type Seat, type Spot } from '../map/layout';
+import { SEATS, SPOTS, findPath, seatById, standPoint, type Seat, type Spot } from '../../../shared/map';
 
 export type Activity = 'work' | 'coffee' | 'lunch' | 'nap' | 'play' | 'console' | 'chat' | 'lounge' | 'meeting' | 'restroom' | 'jump';
 export interface Actor { x: number; y: number; dir: Dir; pose: Pose; step: number; mug: boolean; food: boolean; jumpT: number }
@@ -39,17 +39,17 @@ const SMALL_TALK = [['Did you see the faithfulness numbers?', 'Green across the 
 const SPEED = 120;
 
 /** who else is using a seat or spot (NPC claims + players standing on it) */
-export interface World { playerNear(x: number, y: number): boolean; jumpAll?: never }
+export interface World { playerNear(x: number, y: number): boolean; taken?(resourceId: string): boolean }
 const claims = new Map<string, string>();
 const free = (key: string, x: number, y: number, me: string, w: World) => (!claims.has(key) || claims.get(key) === me) && !w.playerNear(x, y);
 const pick = <T,>(xs: T[]) => xs[Math.floor(Math.random() * xs.length)];
 
 function freeSeat(n: NPC, w: World, ok: (s: Seat) => boolean) {
-  const opts = SEATS.filter(s => ok(s) && free('seat:' + s.id, s.x, s.y, n.id, w));
+  const opts = SEATS.filter(s => ok(s) && !w.taken?.(s.id) && free('seat:' + s.id, s.x, s.y, n.id, w));
   return opts.length ? pick(opts) : null;
 }
 function freeSpot(n: NPC, w: World, ok: (s: Spot) => boolean) {
-  const opts = SPOTS.filter(s => ok(s) && free('spot:' + s.id, s.x, s.y, n.id, w));
+  const opts = SPOTS.filter(s => ok(s) && !w.taken?.(s.id) && free('spot:' + s.id, s.x, s.y, n.id, w));
   return opts.length ? pick(opts) : null;
 }
 

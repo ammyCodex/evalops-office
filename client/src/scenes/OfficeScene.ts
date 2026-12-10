@@ -1,20 +1,21 @@
 import Phaser from 'phaser';
-import type { Dir, Motion, Pose } from '../../../shared/protocol';
+import { ROOM_CAP, type Dir, type Motion, type Pose } from '../../../shared/protocol';
 import { ANIMATED, TALL, drawBase, drawFurn } from '../map/art';
-import { DECOR, FURN, MAP_H, MAP_W, NAMED_DESKS, PLAYER_DESKS, SEATS, SPAWNS, SPOTS, TILE, blockedAt, roomAt, seatById, standPoint, type Seat, type Spot } from '../map/layout';
+import { DECOR, FURN, MAP_H, MAP_W, NAMED_DESKS, PLAYER_DESKS, SEATS, SPAWNS, SPOTS, TILE, blockedAt, findPath, moveWithCollision, roomAt, seatById, standPoint, type Seat, type Spot } from '../../../shared/map';
 import { NPCS, talkTo, updateNPC, type NPC } from '../npc/brain';
 import { Net } from '../net/client';
 import { isOwner } from '../net/owner';
 import { OUTFITS, variantOf } from '../chars';
 import { MISSIONS, S, clock, progressed, questLine, whenShiftDone } from '../game/state';
-import { ROOM, me, myVariant, profile, saveProfile } from '../game/profile';
+import { ROOM, leaveHooks, me, myVariant, profile, saveProfile } from '../game/profile';
 import { allPass } from '../sim/simulate';
 import { $, beep, esc, toast, ui, uiBusy } from '../ui/dom';
 import { closeDesk, initEvalOS, openDesk, review } from '../ui/evalos';
 import { openBoard } from '../ui/whiteboard';
-import { adminPanel, charSelect, elevator, openChat, ownerBox, renderChatLog, roomFull } from '../ui/panels';
+import { adminPanel, charSelect, elevator, openChat, ownerBox, queuedBox, renderChatLog, replacedBox } from '../ui/panels';
 import { PersonView } from './person';
 
+const blockedAtSafe = (p: { x: number; y: number }) => (blockedAt(p.x, p.y) ? [] : [p]);   // clicked inside furniture: stop next to it
 const VIEW_W = 960, VIEW_H = 540, MINI_W = 220, MINI = MINI_W / MAP_W;
 const KEYMAP: Record<string, string> = { KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' };
 const TIPS = ['Eval tip: always version your golden set. A metric without a dataset version is a rumour.', 'Book: "Designing ML Systems", chapter 6 (evaluation) has a dog-ear.',
@@ -30,6 +31,7 @@ export class OfficeScene extends Phaser.Scene {
   private remoteViews = new Map<string, PersonView>();
   private net!: Net;
   private keys = new Set<string>();
+  private route: { x: number; y: number }[] = [];                       // click-to-walk path
   private follow!: Phaser.GameObjects.Zone;
   private mini!: Phaser.Cameras.Scene2D.Camera;
   private miniFrame!: Phaser.GameObjects.Rectangle;
@@ -38,7 +40,7 @@ export class OfficeScene extends Phaser.Scene {
   private deskTags: Phaser.GameObjects.Text[] = [];
   private animated: { f: (typeof FURN)[number]; tex: Phaser.Textures.CanvasTexture }[] = [];
   private alarm!: Phaser.GameObjects.Rectangle;
-  private T = 0; private lastAnim = 0; private lastHud = 0;
+  private T = 0; private lastCoffee = -99; private lastAnim = 0; private lastHud = 0;
   private mainOnly: Phaser.GameObjects.GameObject[] = [];
   private miniOnly: Phaser.GameObjects.GameObject[] = [];
 
@@ -84,9 +86,18 @@ export class OfficeScene extends Phaser.Scene {
 
     // ── network
     this.net = new Net(ROOM, profile, () => this.motion());
-    this.net.onFull = roomFull;
-    this.net.onChat = (_id, name) => { renderChatLog(this.net); beep(900, .03); void name; };
-    this.net.onSelf = () => { this.hud(true); };
+    this.net.onChat = () => { renderChatLog(this.net); beep(900, .03); };
+    this.net.onQueued = pos => queuedBox(pos);
+    this.net.onReplaced = () => { this.keys.clear(); replacedBox(() => this.net.reclaim()); };
+    this.net.onAdmitted = (you, resumed) => {                                    // the server decides where you are
+      document.getElementById('queuebox')?.remove(); document.getElementById('replacedbox')?.remove();
+      if (this.P.seat) { this.P.seat = null; if (ui.desk) closeDesk(); }
+      Object.assign(this.P, { x: you.x, y: you.y, dir: you.dir, pose: 'stand', playing: null });
+      if (resumed) toast('🔄 Reconnected: your desk and spot were kept.');
+      this.hud(true);
+    };
+    this.net.onCorrect = m => { const P = this.P; if (P.seat && ui.desk) closeDesk(); Object.assign(P, { x: m.x, y: m.y, seat: null, playing: null, pose: 'stand' }); };
+    leaveHooks.push(() => this.net.leave());
     this.net.connect();
 
     // ── input + UI
@@ -103,6 +114,10 @@ export class OfficeScene extends Phaser.Scene {
     $('newroom').onclick = e => { e.preventDefault(); elevator(); };
     $('chname').onclick = e => { e.preventDefault(); this.changeChar(); };
     $('ownlink').onclick = e => { e.preventDefault(); ownerBox(this.net, () => adminPanel(this.net, () => this.where())); };
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {               // click / tap the floor to walk there
+      if (uiBusy() || this.mini.worldView.contains(p.worldX, p.worldY) && p.x > VIEW_W - MINI_W - 10 && p.y < 10 + MAP_H * MINI) return;
+      this.walkTo(p.worldX, p.worldY);
+    });
     this.events.once('shutdown', () => { removeEventListener('keydown', this.onKeyDown); removeEventListener('keyup', this.onKeyUp); });
     this.ding();
   }
@@ -132,6 +147,12 @@ export class OfficeScene extends Phaser.Scene {
   };
   private onKeyUp = (e: KeyboardEvent) => { this.keys.delete(KEYMAP[e.code] ?? e.code); };
 
+  /** walk along an A* path to a point (click to walk; also used by the browser tests) */
+  walkTo(x: number, y: number) {
+    if (this.P.seat && !ui.desk) this.standUp();
+    const path = findPath(this.P.x, this.P.y, x, y);
+    this.route = path ? path.slice(0, -1).concat(blockedAtSafe(path[path.length - 1])) : [];
+  }
   private changeChar() { charSelect(false, () => { this.net.sendProfile(); }); }
   private cycleOutfit() {
     if (me.char !== 'amisha' || !isOwner()) { toast('👗 Outfits are for Amisha. Press C to pick another character.'); return; }
@@ -139,7 +160,7 @@ export class OfficeScene extends Phaser.Scene {
     saveProfile(me.name, me.char, next); this.net.sendProfile(); beep(660, .05); toast('👗 Outfit: ' + OUTFITS[next].label);
   }
   private say(text: string, secs = 5) { this.P.say = text; this.P.sayT = secs; }
-  private jump() { const P = this.P; if (P.seat || P.pose === 'jump') return; P.playing = null; P.pose = 'jump'; P.jumpT = 0; beep(520, .05, 'triangle'); }
+  private jump() { const P = this.P; if (P.seat || P.pose === 'jump') return; this.stopPlaying(); P.pose = 'jump'; P.jumpT = 0; beep(520, .05, 'triangle'); }
 
   // ───────────────────────── workstations
   private myDeskId() { return this.net.desk === -2 || (isOwner() && this.net.status !== 'online') ? NAMED_DESKS.amisha : PLAYER_DESKS[Math.max(0, this.net.desk)]; }
@@ -155,20 +176,31 @@ export class OfficeScene extends Phaser.Scene {
   private taken(seat: Seat) {
     const p = standPoint(seat);
     return NPCS.some(n => n.seat?.id === seat.id || (n.tasks[0]?.seat?.id === seat.id && Math.hypot(n.x - p.x, n.y - p.y) < 60))
-      || [...this.net.remotes.values()].some(r => Math.hypot(r.x - seat.x, r.y - seat.y) < 18 && r.pose !== 'walk');
+      || [...this.net.remotes.values()].some(r => r.seat === seat.id) || (!!this.net.holder(seat.id) && this.net.holder(seat.id) !== this.net.id);
+  }
+  private stopPlaying() { const P = this.P; if (!P.playing) return; this.net.release(P.playing.id); P.playing = null; if (P.pose === 'play') P.pose = 'stand'; }
+  private busyClaim = false;
+  /** ask the server for exclusive use; on success run `then` */
+  private async claimThen(res: string, then: () => void) {
+    if (this.busyClaim) return;                                                 // E spam: one request at a time
+    this.busyClaim = true;
+    const r = await this.net.claim(res).finally(() => { this.busyClaim = false; });
+    if (r.ok) { then(); return; }
+    const why: Record<string, string> = { taken: 'Someone is already using that.', 'not yours': 'That desk belongs to someone else.', npc: "That's a colleague's desk." };
+    toast(why[r.reason ?? ''] ?? `Can't use that right now (${esc(r.reason ?? '?')}).`);
   }
 
   // ───────────────────────── interaction
   private targets() {
-    const out: { x: number; y: number; label: string; run: () => void }[] = [];
+    const out: { id: string; x: number; y: number; label: string; run: () => void }[] = [];
     for (const s of SEATS) {
       const p = standPoint(s), owner = this.deskOwner(s);
       const label = s.kind === 'desk' || s.kind === 'laptop' ? (owner ? `${s.label} (${owner})` : s.id === this.myDeskId() ? 'Sit down & log in' : s.kind === 'laptop' ? 'Use this laptop' : 'Sit & log in')
         : s.kind === 'pod' ? 'Power nap 😴' : s.kind === 'dining' ? (this.P.food ? 'Sit & eat lunch 🍜' : 'Sit at the lunch table') : s.kind === 'stall' ? 'Use the restroom' : s.room === 'game' ? 'Sit & play console 🎮' : 'Sit down';
-      out.push({ x: p.x, y: p.y, label, run: () => this.sitAt(s) });
+      out.push({ id: s.id, x: p.x, y: p.y, label, run: () => this.sitAt(s) });
     }
-    for (const s of SPOTS) out.push({ x: s.x, y: s.y, label: s.label, run: () => this.useSpot(s) });
-    for (const n of NPCS) out.push({ x: n.seat ? standPoint(n.seat).x : n.x, y: (n.seat ? standPoint(n.seat).y : n.y) + 8, label: 'Talk to ' + n.name, run: () => this.talk(n) });
+    for (const s of SPOTS) out.push({ id: s.id, x: s.x, y: s.y, label: s.label, run: () => this.useSpot(s) });
+    for (const n of NPCS) out.push({ id: 'npc-' + n.id, x: n.seat ? standPoint(n.seat).x : n.x, y: (n.seat ? standPoint(n.seat).y : n.y) + 8, label: 'Talk to ' + n.name, run: () => this.talk(n) });
     return out;
   }
   private nearest() {
@@ -179,7 +211,7 @@ export class OfficeScene extends Phaser.Scene {
   private interact() {
     const P = this.P;
     if (P.seat) return this.standUp();
-    if (P.playing) { P.playing = null; P.pose = 'stand'; return; }
+    if (P.playing) { this.stopPlaying(); return; }
     this.nearest()?.run();
   }
   private talk(n: NPC) {
@@ -193,9 +225,14 @@ export class OfficeScene extends Phaser.Scene {
   }
 
   private sitAt(s: Seat) {
-    const P = this.P, owner = this.deskOwner(s);
+    const owner = this.deskOwner(s);
     if ((s.kind === 'desk' || s.kind === 'laptop') && owner) { toast(`That's ${esc(owner)}'s desk. Yours has the yellow ▼.`); return; }
     if (this.taken(s)) { toast('Someone is already sitting there.'); return; }
+    this.stopPlaying();
+    void this.claimThen(s.id, () => this.seat(s));
+  }
+  private seat(s: Seat) {
+    const P = this.P;
     P.seat = s; P.x = s.x; P.y = s.y; P.dir = s.dir; P.playing = null; P.actT = 0;
     if (s.kind === 'desk' || s.kind === 'laptop') {
       P.pose = 'desk'; beep(440, .06); setTimeout(() => beep(660, .08), 80);
@@ -207,7 +244,7 @@ export class OfficeScene extends Phaser.Scene {
   }
   private standUp() {
     const P = this.P, s = P.seat; if (!s) return;
-    const leave = () => { const p = standPoint(s); P.x = p.x; P.y = p.y; P.seat = null; P.pose = 'stand'; P.dir = 'down'; };
+    const leave = () => { const p = standPoint(s); P.x = p.x; P.y = p.y; P.seat = null; P.pose = 'stand'; P.dir = 'down'; this.net.release(s.id); };
     if (ui.desk) this.fade(() => { closeDesk(); leave(); });
     else leave();
     if (s.kind === 'stall') this.info('Restroom', '🧼 Don\'t forget to wash your hands (the basin by the door).');
@@ -221,6 +258,8 @@ export class OfficeScene extends Phaser.Scene {
     P.dir = s.dir; beep(400, .04);
     switch (s.kind) {
       case 'coffee': if (P.food) return toast('Hands full: eat your lunch first. 🍜');
+        if (this.T - this.lastCoffee < 4) return toast('☕ The machine is still brewing…');
+        this.lastCoffee = this.T;
         S.coffee++; S.minutes += 5; P.mug = true; beep(300, .15, 'triangle');
         return this.info('Coffee machine', S.coffee > 2 ? `Cup #${S.coffee}. Your evals will be very, very fast.` : '☕ Fresh coffee, it\'s in your hand. You walk a bit faster.');
       case 'lunch': if (P.food) return toast('You already have lunch. Sit at a lunch table (E) to eat.');
@@ -237,9 +276,9 @@ export class OfficeScene extends Phaser.Scene {
       case 'alarm': return this.info('Alarm light', m && allPass(m) ? 'Green-ish. No regressions in prod. 😌' : 'Blinking red: the release gates are still failing. Go fix the evals!');
       case 'shelf': case 'notice': return this.info(s.kind === 'shelf' ? 'Bookshelf' : 'Notice board', TIPS[Math.floor(Math.random() * TIPS.length)]);
       case 'arcade': case 'foosball':
-        P.playing = s; P.pose = 'play'; P.actT = 0; beep(880, .05); setTimeout(() => beep(1100, .05), 80);
-        return this.info(s.kind === 'arcade' ? 'Arcade' : 'Foosball', s.kind === 'arcade' ? 'HIGH SCORES → 1. DEEPSEEK 99,999 · 2. AMMY 42,000 · 3. SAM 12. Playing… (move or E to stop)' : 'Spin those rods! (move or E to stop)');
-      case 'reception': return this.info('Reception', `Welcome to floor "${ROOM}". Each floor holds 10 people. Use the elevator for a new private floor and share the link with friends.`);
+        return void this.claimThen(s.id, () => { P.playing = s; P.pose = 'play'; P.actT = 0; beep(880, .05); setTimeout(() => beep(1100, .05), 80);
+          this.info(s.kind === 'arcade' ? 'Arcade' : 'Foosball', s.kind === 'arcade' ? 'HIGH SCORES → 1. DEEPSEEK 99,999 · 2. AMMY 42,000 · 3. SAM 12. Playing… (move or E to stop)' : 'Spin those rods! (move or E to stop)'); });
+      case 'reception': return this.info('Reception', `Welcome to floor "${ROOM}". Each floor holds ${ROOM_CAP} people. Use the elevator for a new private floor and share the link with friends.`);
       case 'elevator': return elevator();
       case 'wardrobe': return this.changeChar();
     }
@@ -249,28 +288,44 @@ export class OfficeScene extends Phaser.Scene {
   // ───────────────────────── per frame
   private motion(): Motion { const P = this.P; return { x: Math.round(P.x), y: Math.round(P.y), dir: P.dir, pose: P.pose, mug: P.mug, food: P.food }; }
 
-  update(_time: number, delta: number) {
-    const dt = Math.min(delta / 1000, .05), P = this.P;
+  private lastNow = 0;
+  update() {
+    // real elapsed time: Phaser's smoothed delta under-reports it when the browser throttles frames, which made walking slow
+    const now = performance.now(), dt = this.lastNow ? Math.min((now - this.lastNow) / 1000, .25) : 1 / 60, P = this.P;
+    this.lastNow = now;
     this.T += dt;
     // movement
     const k = this.keys, busy = uiBusy();
     const vx = busy ? 0 : (k.has('ArrowRight') ? 1 : 0) - (k.has('ArrowLeft') ? 1 : 0), vy = busy ? 0 : (k.has('ArrowDown') ? 1 : 0) - (k.has('ArrowUp') ? 1 : 0);
     if ((vx || vy) && P.seat && !ui.desk) this.standUp();
+    if (vx || vy) this.route = [];
     if (P.pose === 'jump') { P.jumpT += dt; if (P.jumpT > .45) { P.pose = 'stand'; P.jumpT = 0; } }
     if ((vx || vy) && !P.seat) {
-      if (P.playing) { P.playing = null; }
-      const sp = (P.mug ? 200 : 175) * dt, l = Math.hypot(vx, vy), nx = P.x + vx / l * sp, ny = P.y + vy / l * sp;
-      if (!blockedAt(nx, P.y)) P.x = nx;
-      if (!blockedAt(P.x, ny)) P.y = ny;
+      this.stopPlaying();
+      Object.assign(P, moveWithCollision(P.x, P.y, vx, vy, P.mug ? 200 : 175, dt));
       P.dir = Math.abs(vx) > Math.abs(vy) ? (vx > 0 ? 'right' : 'left') : (vy > 0 ? 'down' : 'up');
       if (P.pose !== 'jump') P.pose = 'walk';
       P.step = 1 + Math.floor(this.T * 9) % 4;
+    } else if (this.route.length && !busy && !P.seat) {                             // following a clicked path
+      const wp = this.route[0], dx = wp.x - P.x, dy = wp.y - P.y;
+      if (Math.hypot(dx, dy) < 4) this.route.shift();
+      else {
+        this.stopPlaying();
+        const before = { x: P.x, y: P.y };
+        const speed = Math.min(P.mug ? 200 : 175, Math.hypot(dx, dy) / Math.max(dt, 1e-3));   // never overshoot the waypoint (low FPS made it bounce forever)
+        Object.assign(P, moveWithCollision(P.x, P.y, dx, dy, speed, dt));
+        if (before.x === P.x && before.y === P.y) this.route = [];                 // blocked: give up instead of pushing forever
+        P.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        if (P.pose !== 'jump') P.pose = 'walk';
+        P.step = 1 + Math.floor(this.T * 9) % 4;
+      }
+      if (!this.route.length && P.pose === 'walk') { P.pose = 'stand'; P.step = 0; }
     } else if (P.pose === 'walk') { P.pose = 'stand'; P.step = 0; }
     this.activities(dt);
     if (P.sayT > 0 && (P.sayT -= dt) <= 0) P.say = null;
 
     // NPCs + other players
-    const world = { playerNear: (x: number, y: number) => Math.hypot(P.x - x, P.y - y) < 26 || [...this.net.remotes.values()].some(r => Math.hypot(r.x - x, r.y - y) < 26) };
+    const world = { taken: (id: string) => !!this.net.holder(id), playerNear: (x: number, y: number) => Math.hypot(P.x - x, P.y - y) < 26 || [...this.net.remotes.values()].some(r => Math.hypot(r.x - x, r.y - y) < 26) };
     for (const n of NPCS) {
       updateNPC(n, dt, this.T, world);
       this.npcViews.get(n.id)!.update({ ...n, variant: n.char, name: n.name, say: n.say?.text ?? null }, this.T);
@@ -313,14 +368,14 @@ export class OfficeScene extends Phaser.Scene {
       if (r.bubble && (r.bubble.t -= dt) <= 0) r.bubble = undefined;
       const moving = Math.hypot(r.tx - r.x, r.ty - r.y) > 1.5;
       v.update({ x: r.x, y: r.y, dir: r.dir, pose: r.pose, step: r.pose === 'walk' && moving ? 1 + Math.floor(this.T * 9) % 4 : 0, mug: r.mug, food: r.food,
-        jumpT: r.pose === 'jump' ? (this.T * 2.2) % 1 * .45 : 0, variant: variantOf(r.char, r.outfit), name: r.name + (r.owner ? ' 👑' : ''), say: r.bubble?.text ?? null }, this.T);
+        jumpT: r.pose === 'jump' ? (this.T * 2.2) % 1 * .45 : 0, variant: variantOf(r.char, r.outfit), name: r.name + (r.owner ? ' 👑' : '') + (r.away ? ' (away)' : ''), away: r.away, say: r.bubble?.text ?? null }, this.T);
     }
     for (const [id, v] of this.remoteViews) if (!this.net.remotes.has(id)) { v.destroy(); this.remoteViews.delete(id); }
   }
 
   private hud(force = false) {
     const n = this.net, here = n.remotes.size + 1;
-    const status = n.status === 'online' ? `🟢 online · floor <b>${esc(ROOM)}</b> · ${here}/10` : n.status === 'full' ? '🔴 room full' : n.status === 'connecting' ? '🟡 connecting…' : '⚪ offline (single player)';
+    const status = n.status === 'online' ? `🟢 online · floor <b>${esc(ROOM)}</b> · ${here}/${ROOM_CAP}` : n.status === 'queued' ? `🟠 waiting in line (#${n.queuePos})` : n.status === 'replaced' ? '⏸ open in another tab' : n.status === 'connecting' ? '🟡 connecting…' : '⚪ offline (single player)';
     $('hud').innerHTML = `${status} · ${clock()} · <b>${esc((roomAt(this.P.x, this.P.y)?.name) || 'HALLWAY')}</b>`;
     PLAYER_DESKS.forEach((id, i) => {
       const holder = i === n.desk ? (me.name || 'you') + ' (you)' : [...n.remotes.values()].find(r => r.desk === i)?.name ?? '';

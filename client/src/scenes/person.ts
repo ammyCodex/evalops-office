@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import type { Dir, Pose } from '../../../shared/protocol';
 import { SCALE, frameName } from '../chars';
 
-export interface Look { x: number; y: number; dir: Dir; pose: Pose; step: number; mug: boolean; food: boolean; jumpT: number; variant: string; name: string; say: string | null }
+export interface Look { x: number; y: number; dir: Dir; pose: Pose; step: number; mug: boolean; food: boolean; jumpT: number; variant: string; name: string; say: string | null; away?: boolean }
 const SEATED = new Set<Pose>(['desk', 'sit', 'eat']);
 
 export class PersonView {
@@ -39,7 +39,7 @@ export class PersonView {
     if (seated) { this.sprite.setCrop(0, 0, 64, 46); y += 14; }
     else if (sleeping) { this.sprite.setCrop(0, 0, 64, 36); y += 37; }               // lying in the pod: head on the pillow, the mattress covers the rest
     else this.sprite.setCrop();
-    this.sprite.setPosition(x, y);
+    this.sprite.setPosition(x, y).setAlpha(p.away ? .45 : 1);
     const depth = p.y + (sleeping ? 260 : 0);
     this.sprite.setDepth(depth);
     this.shadow.setPosition(p.x, p.y - 2).setDepth(depth - .5).setVisible(!sleeping && !seated).setScale(p.pose === 'jump' ? .7 : 1);

@@ -4,13 +4,25 @@ import type { Dir } from '../../../shared/protocol';
 import { me } from '../game/profile';
 import { charSelect, setSheet } from '../ui/panels';
 
+/** if the character art can't load: simple coloured figures in the same 64×64 layout, so the game still works */
+function placeholderAtlas() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const g = c.getContext('2d')!;
+  for (let row = 0; row < 16; row++) for (let col = 0; col < 4; col++) {
+    const x = col * 64, y = row * 64; g.fillStyle = `hsl(${row * 22}, 70%, 55%)`;
+    g.fillRect(x + 22, y + 24, 20, 24); g.fillStyle = '#f1c9a5'; g.fillRect(x + 24, y + 8, 16, 16); g.fillStyle = '#2b3548'; g.fillRect(x + 23, y + 48, 8, 12); g.fillRect(x + 33, y + 48, 8, 12);
+  }
+  return c;
+}
 /** loads the character pack, builds walking frames + outfits, then starts the office (after the welcome screen on first visit) */
 export class BootScene extends Phaser.Scene {
   constructor() { super('boot'); }
-  preload() { this.load.image('atlas', 'chars/office-characters.png'); }
+  preload() {
+    this.load.image('atlas', 'chars/office-characters.png');
+    this.load.on('loaderror', () => console.warn('character art failed to load: using placeholders'));
+  }
   async create() {
     await document.fonts?.load('8px "Press Start 2P"').catch(() => undefined);
-    const sheet = buildPeopleSheet(this.textures.get('atlas').getSourceImage() as HTMLImageElement);
+    const sheet = buildPeopleSheet(this.textures.exists('atlas') ? this.textures.get('atlas').getSourceImage() as HTMLImageElement : placeholderAtlas());
     setSheet(sheet);
     const tex = this.textures.addCanvas('people', sheet)!;
     VARIANTS.forEach((v, vi) => (Object.keys(DIR_COL) as Dir[]).forEach(d => { for (let s = 0; s < STEPS; s++) tex.add(frameName(v, d, s), 0, (DIR_COL[d] * STEPS + s) * 64, vi * 64, 64, 64); }));

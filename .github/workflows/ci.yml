@@ -11,13 +11,30 @@ jobs:
         with: { node-version: 24, cache: npm }
       - run: npm ci
       - run: npm run typecheck
-      - run: npm test
-      - run: npx vite build
-      - name: Multiplayer server end-to-end (wrangler dev)
+      - name: Unit + property tests with coverage
+        run: npm run test:coverage
+      - name: Coverage summary
+        if: always()
         run: |
-          npx wrangler dev --port 8787 --ip 127.0.0.1 > wrangler.log 2>&1 &
-          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/api/health && break; sleep 1; done
-          node tests/server.e2e.mjs http://127.0.0.1:8787
+          node -e "const t=require('./coverage/coverage-summary.json').total; const r=k=>t[k].pct+'%';
+            console.log('### Coverage\n| statements | branches | functions | lines |\n|---|---|---|---|\n|'+[r('statements'),r('branches'),r('functions'),r('lines')].join('|')+'|')" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: coverage, path: coverage }
+      - run: npx vite build
+      - name: Start the real server (short grace + heartbeat for tests)
+        run: |
+          npm run dev:server:test > wrangler.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8787/ | grep -q "EVAL OPS" && break; sleep 1; done
+      - name: Integration, concurrency, stress, security
+        run: npm run test:int
+      - name: Browser tests (Playwright, isolated contexts)
+        run: |
+          npx playwright-core install --with-deps chromium
+          npm run test:e2e
+      - name: Server log on failure
+        if: failure()
+        run: tail -100 wrangler.log
   deploy:
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'

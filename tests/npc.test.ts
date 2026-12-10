@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NPCS, updateNPC, type Activity } from '../client/src/npc/brain';
-import { isWall, TILE } from '../client/src/map/layout';
+import { isWall, TILE } from '../shared/map';
 
 describe('NPC life', () => {
   it('30 simulated minutes: NPCs do every kind of activity, eat, sleep, jump, and never walk through walls', () => {

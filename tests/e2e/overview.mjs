@@ -1,6 +1,6 @@
 // Screenshot of the whole floor plan + what the NPCs are doing. Usage: node tests/e2e/overview.mjs [baseUrl] [out.png] [seconds]
-import { chromium } from 'file:///C:/Users/HP/lemo-opuscar/node_modules/playwright-core/index.mjs';
-import { EXE, ARGS } from 'file:///C:/Users/HP/lemo-opuscar/core/render/browser.mjs';
+import { chromium } from 'playwright-core';
+const EXE = process.env.PLAYWRIGHT_CHROME || undefined, ARGS = [];
 const [BASE = 'http://127.0.0.1:8787', OUT = 'overview.png', SECS = '20'] = process.argv.slice(2);
 const b = await chromium.launch({ executablePath: EXE, args: ARGS });
 const p = await b.newPage({ viewport: { width: 1100, height: 800 } });

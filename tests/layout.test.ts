@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAP_H, MAP_W, PLAYER_DESKS, ROOMS, SEATS, SPAWNS, SPOTS, blockedAt, findPath, roomAt, standPoint } from '../client/src/map/layout';
+import { MAP_H, MAP_W, PLAYER_DESKS, ROOMS, SEATS, SPAWNS, SPOTS, blockedAt, findPath, roomAt, standPoint } from '../shared/map';
 import { ROOM_CAP, WORLD } from '../shared/protocol';
 
 describe('floor plan', () => {

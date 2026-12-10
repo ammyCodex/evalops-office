@@ -1,7 +1,7 @@
 // Pixel art for the office, drawn with canvas 2D on a 2 px grid: outlines, a highlight edge and a shadow edge.
 // drawBase() paints floors + walls + wall decor into one big canvas; drawFurn() paints one furniture piece into its own canvas
 // (so the game can depth-sort it against people).
-import { COLS, DECOR, DOORS, FURN, MAP_H, MAP_W, ROOMS, ROWS, TILE, isWall, type Floor, type Furn } from './layout';
+import { COLS, DECOR, DOORS, FURN, MAP_H, MAP_W, ROOMS, ROWS, TILE, isWall, type Floor, type Furn } from '../../../shared/map';
 
 type Ctx = CanvasRenderingContext2D;
 const C = { out: '#060b16', blue: '#00b4ff', red: '#ff2e4c', gold: '#ffc400', ok: '#2ee6a6', white: '#e8f4ff', steel: '#9aa9bf', dark: '#0b1530' };

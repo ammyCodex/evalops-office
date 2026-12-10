@@ -1,6 +1,6 @@
 // The office floor plan as data: rooms, walls with open doorways, furniture, seats and interaction spots.
 // Units: tiles of 32 px. Everything the game, the NPCs and the tests need comes from here.
-import type { Dir } from '../../../shared/protocol';
+import { ROOM_CAP, type Dir } from './protocol';
 
 export const TILE = 32, COLS = 94, ROWS = 45;
 export const MAP_W = COLS * TILE, MAP_H = ROWS * TILE;          // 3008 × 1440 (= WORLD in shared/protocol.ts)
@@ -93,10 +93,10 @@ workstation('server-desk', 56, 6, 5, 'server', 'Monitoring desk', 'desktop');
 spot('rack', 'rack', 58, 3.6, 'up', 'Check the GPU racks');
 spot('alarm', 'alarm', 65.6, 1.6, 'up', 'Check the alarm light');
 
-// ── MULTIPLAYER WORKSPACE: P1–P10, one per player slot (ROOM_CAP = 10)
+// ── MULTIPLAYER WORKSPACE: one desk (P1…) per player slot (ROOM_CAP)
 DECOR.push({ kind: 'window', x: 70, y: 0, w: 6 }, { kind: 'window', x: 79, y: 0, w: 6 }, { kind: 'poster', x: 88, y: 0, w: 2, label: 'SHIP ON EVALS' });
 export const PLAYER_DESKS: string[] = [];
-for (let i = 0; i < 10; i++) {
+for (let i = 0; i < ROOM_CAP; i++) {
   const col = i % 2, row = Math.floor(i / 2), id = 'P' + (i + 1);
   workstation(id, 71 + col * 11, 3 + row * 5, 5, 'multi', 'Desk ' + id, 'both', id);
   PLAYER_DESKS.push(id);
@@ -107,6 +107,8 @@ furn('bookshelf', 89, 8, 3, 1); spot('multi-shelf', 'shelf', 90.5, 9.6, 'up', 'R
 // ── AI TEAM: named desks + a shared laptop bench (laptops anyone can use)
 DECOR.push({ kind: 'poster', x: 4, y: 16, w: 3, label: 'EVALS > VIBES' }, { kind: 'clock', x: 24, y: 16, w: 1 });
 export const NAMED_DESKS = { amisha: 'desk-amisha', shah: 'desk-shah', deepseek: 'desk-deepseek', sam: 'desk-sam' } as const;
+/** desks that belong to NPCs: no player may claim them */
+export const NPC_DESKS = new Set(['priya-desk', 'maya-desk', 'desk-shah', 'desk-deepseek', 'desk-sam']);
 workstation('desk-amisha', 2, 18, 5, 'ai', 'AMISHA\'s desk', 'both', 'AMISHA');
 workstation('desk-shah', 8, 18, 5, 'ai', 'SHAH\'s desk', 'both', 'SHAH');
 workstation('desk-deepseek', 19, 18, 5, 'ai', 'DEEPSEEK\'s desk', 'both', 'DEEPSEEK');
@@ -274,3 +276,30 @@ for (const s of SEATS) {
 export const roomAt = (x: number, y: number) => ROOMS.find(r => x >= r.x0 * TILE && x < (r.x1 + 1) * TILE && y >= r.y0 * TILE && y < (r.y1 + 1) * TILE);
 export const seatById = (id: string) => SEATS.find(s => s.id === id);
 export const standPoint = (s: Seat) => s.approach ?? { x: s.x, y: s.y };
+
+/** shared things only one person can use at a time: every seat, plus the arcade machines and foosball sides */
+export const EXCLUSIVE = new Map<string, { x: number; y: number }>([
+  ...SEATS.map(s => [s.id, standPoint(s)] as [string, { x: number; y: number }]),
+  ...SPOTS.filter(s => s.kind === 'arcade' || s.kind === 'foosball').map(s => [s.id, { x: s.x, y: s.y }] as [string, { x: number; y: number }]),
+]);
+
+/** movement with collision: each axis separately so you slide along walls; same speed diagonally. A long frame (low FPS) is split
+ * into sub-steps of at most 0.05 s, so slow machines walk at normal speed but can never skip through a wall; a frozen tab
+ * (dt > 0.25 s) only moves 0.25 s worth. */
+export function moveWithCollision(x: number, y: number, vx: number, vy: number, speed: number, dt: number) {
+  const l = Math.hypot(vx, vy);
+  if (!l) return { x, y };
+  for (let left = Math.min(dt, .25); left > 1e-6; left -= .05) {
+    const step = speed * Math.min(left, .05);
+    const nx = Math.max(0, Math.min(MAP_W, x + vx / l * step)), ny = Math.max(0, Math.min(MAP_H, y + vy / l * step));
+    if (!blockedAt(nx, y)) x = nx;
+    if (!blockedAt(x, ny)) y = ny;
+  }
+  return { x, y };
+}
+/** nearest free floor to (x, y): for spawns and positions that ended up inside something */
+export function safeSpot(x: number, y: number) {
+  if (!blockedAt(x, y)) return { x, y };
+  const t = nearestWalkable(x, y);
+  return t ? { x: t[0] * TILE + 16, y: t[1] * TILE + 20 } : { x: SPAWNS[0].x, y: SPAWNS[0].y };
+}

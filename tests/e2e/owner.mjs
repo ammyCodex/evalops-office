@@ -1,7 +1,7 @@
 // Owner flow in the browser: node tests/e2e/owner.mjs <baseUrl> <path/to/EVALOPS_OWNER_KEY.txt>
 import fs from 'node:fs';
-import { chromium } from 'file:///C:/Users/HP/lemo-opuscar/node_modules/playwright-core/index.mjs';
-import { EXE, ARGS } from 'file:///C:/Users/HP/lemo-opuscar/core/render/browser.mjs';
+import { chromium } from 'playwright-core';
+const EXE = process.env.PLAYWRIGHT_CHROME || undefined, ARGS = [];
 const [BASE, KEYFILE] = process.argv.slice(2), secret = fs.readFileSync(KEYFILE, 'utf8').split('\n')[1].trim(), room = 'own' + Date.now().toString(36);
 const b = await chromium.launch({ executablePath: EXE, args: ARGS }), errs = [];
 async function join(name, char) {

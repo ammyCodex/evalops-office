@@ -116,10 +116,19 @@ export function renderChatLog(net: Net) {
   el.innerHTML = net.chatLog.slice(-5).map(l => `<div><b>${esc(l.name)}:</b> ${esc(l.text)}</div>`).join('');
 }
 
-export function roomFull() {
-  modal('fullbox', `<h2>ROOM FULL</h2>Room <b>${esc(ROOM)}</b> already has ${ROOM_CAP} engineers (the limit per room).<br><br>
-    <button class="btn ok" id="fullnew">Open a new room ▶</button><br><br><small style="color:var(--muted)">Send the new link to your friends so they join you there.</small>`)
+/** the room is full: wait in line (first come, first served) or take the elevator to a new floor */
+export function queuedBox(position: number) {
+  const old = document.getElementById('queuebox');
+  if (old) { old.querySelector('#qpos')!.textContent = String(position); return; }
+  modal('queuebox', `<h2>ROOM FULL · WAITING IN LINE</h2>Floor <b>${esc(ROOM)}</b> has ${ROOM_CAP} engineers (the limit). You are <b>#<span id="qpos">${position}</span></b> in line;
+    you'll get the next free desk automatically.<br><br><button class="btn ok" id="fullnew">Take the elevator to a new floor ▶</button>`)
     .el.querySelector<HTMLButtonElement>('#fullnew')!.onclick = () => goToRoom(newRoomName());
+}
+/** the same player opened the office in another tab or device */
+export function replacedBox(reclaim: () => void) {
+  const { el, close } = modal('replacedbox', `<h2>OPEN IN ANOTHER TAB</h2>You opened this office somewhere else, so this tab is paused (one avatar per player).<br><br>
+    <button class="btn ok" id="usehere">Use it here instead</button>`);
+  el.querySelector<HTMLButtonElement>('#usehere')!.onclick = () => { close(); reclaim(); };
 }
 /** the elevator: new private room, or join one by name */
 export function elevator() {

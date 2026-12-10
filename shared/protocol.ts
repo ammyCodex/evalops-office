@@ -1,8 +1,8 @@
 // Messages between the game client and the room server (one Durable Object per room).
 // The server is the authority: it validates everything it receives and decides desks, room capacity and who the owner is.
 
-export const ROOM_CAP = 10;
-export const WORLD = { w: 3008, h: 1440 };                      // keep in sync with client/src/map/layout.ts
+export const ROOM_CAP = 5;
+export const WORLD = { w: 3008, h: 1440 };                      // = MAP_W × MAP_H in shared/map.ts
 export const DIRS = ['down', 'left', 'right', 'up'] as const;
 export type Dir = (typeof DIRS)[number];
 
@@ -19,22 +19,33 @@ export type Pose = (typeof POSES)[number];
 
 export interface Motion { x: number; y: number; dir: Dir; pose: Pose; mug: boolean; food: boolean }
 export interface Profile { name: string; char: string; outfit: string }
-export interface PlayerView extends Profile, Motion { id: string; desk: number; owner: boolean }
+export interface PlayerView extends Profile, Motion { id: string; desk: number; owner: boolean; away: boolean; seat: string | null }
 
+// The client keeps a random session token per room (never shown to others). Same token = same player: a refresh, a second tab or a
+// reconnect within the grace period gets the same desk back instead of a new seat.
 export type ClientMsg =
-  | { t: 'hello'; profile: Profile; motion: Motion }
-  | { t: 'move'; motion: Motion }
+  | { t: 'hello'; token: string; profile: Profile }
+  | { t: 'move'; motion: Motion; seq: number }                  // seq grows by 1 per move; older or repeated ones are dropped
+  | { t: 'claim'; res: string; req: number }                    // sit on a seat / use an arcade: the server grants it to one player only
+  | { t: 'release'; res: string }
+  | { t: 'leave' }                                              // leaving the office for good (elevator): frees the desk now
   | { t: 'profile'; profile: Profile }
   | { t: 'chat'; text: string }
   | { t: 'owner'; sig: string }                                 // ECDSA signature over ownerChallenge(nonce)
   | { t: 'admin' };                                             // owner only: list every room
 
 export type ServerMsg =
-  | { t: 'welcome'; id: string; nonce: string; room: string; cap: number; players: PlayerView[] }
-  | { t: 'full'; room: string; cap: number }
+  | { t: 'welcome'; nonce: string; room: string; cap: number; graceMs: number; heartbeatMs: number }
+  | { t: 'admitted'; you: PlayerView; players: PlayerView[]; resumed: boolean }
+  | { t: 'queued'; position: number; cap: number }
+  | { t: 'replaced' }                                           // the same player connected from another tab or device
   | { t: 'join'; player: PlayerView }
+  | { t: 'away'; id: string; until: number }                    // disconnected: desk kept until `until` (grace period)
   | { t: 'leave'; id: string }
-  | { t: 'move'; id: string; motion: Motion }
+  | { t: 'move'; id: string; motion: Motion; seq: number }
+  | { t: 'correct'; motion: Motion; seq: number }               // your last move was not allowed: here is where you really are
+  | { t: 'claim'; res: string; by: string | null }              // who uses a seat/machine now (null = free)
+  | { t: 'claimed'; req: number; res: string; ok: boolean; reason?: string }
   | { t: 'profile'; id: string; profile: Profile; owner: boolean; desk: number }
   | { t: 'chat'; id: string; name: string; text: string; at: number }
   | { t: 'owner'; ok: boolean }
@@ -49,6 +60,7 @@ export const OWNER_DESK = -2;                                   // the AMISHA de
 // ── validation (server side trust boundary; also used by the client on what it receives)
 const isNum = (v: unknown, lo: number, hi: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
 export const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max).trim() : '');
+export const validToken = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{16,64}$/.test(v);
 export const cleanRoom = (v: string) => v.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'lobby';
 
 export function parseMotion(m: unknown): Motion | null {

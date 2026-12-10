@@ -18,4 +18,6 @@ export const profile = () => ({ name: me.name || 'Engineer', char: me.char === '
 
 export const ROOM = new URLSearchParams(location.search).get('room')?.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'lobby';
 export const newRoomName = () => Math.random().toString(36).slice(2, 8);
-export const goToRoom = (room: string) => { location.search = '?room=' + encodeURIComponent(room.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || newRoomName()); };
+/** run before leaving this floor for good (tells the server to free the desk now) */
+export const leaveHooks: (() => void)[] = [];
+export const goToRoom = (room: string) => { leaveHooks.forEach(f => f()); location.search = '?room=' + encodeURIComponent(room.toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || newRoomName()); };
